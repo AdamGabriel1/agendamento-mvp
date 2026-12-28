@@ -1,0 +1,11 @@
+{
+  "name": "agendamento",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:banco": "node --test tests/banco.test.js"
+  },
+  "devDependencies": {
+    "pg": "^8.23.1"
+  }
+}
