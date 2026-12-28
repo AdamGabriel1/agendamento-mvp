@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "test:banco": "node --test tests/banco.test.js"
+    "test:banco": "node --test tests/banco.test.js",
+    "test:e2e": "playwright test",
+    "test": "npm run build && npm run test:banco && npm run test:e2e"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
