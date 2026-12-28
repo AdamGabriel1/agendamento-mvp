@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import pg from 'pg'
 
 // Cria um banco descartável no servidor de DATABASE_URL e o apaga no fim.
-const url = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/postgres'
+const url = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:54322/postgres'
 const banco = `agendamento_teste_${process.pid}`
 const urlTeste = Object.assign(new URL(url), { pathname: `/${banco}` }).href
 const raiz = new URL('..', import.meta.url)
@@ -264,4 +264,76 @@ test('pedidos para o mesmo profissional são enfileirados (evita deadlock na con
     await a.query('rollback')
     a.release()
   }
+})
+
+// ------------------------------------------------------------- etapa 2: painel
+
+const equipe = (fn, o) => como('authenticated', fn, { user: userAna, ...o })
+
+test('equipe cadastra, edita e desativa; cadastros inválidos são recusados pelo banco', async () => {
+  await equipe(async (q) => {
+    const [s] = await q(`insert into servicos (nome, duracao_min) values ('Escova', 45) returning id`)
+    await q(`update servicos set nome = 'Escova longa', preco = 80 where id = $1`, [s.id])
+    await q('update servicos set ativo = false where id = $1', [s.id])
+    assert.ok(!(await q('select nome from listar_servicos()')).some((x) => x.nome.startsWith('Escova')))
+    assert.equal((await q('select 1 from servicos where id = $1', [s.id])).length, 1, 'desativado continua no banco')
+    const [p] = await q(`insert into profissionais (nome) values ('Caio') returning id`)
+    const [h] = await q(`insert into horarios_trabalho (profissional_id, dia_semana, hora_inicio, hora_fim)
+      values ($1, 1, '08:00', '12:00') returning id`, [p.id])
+    assert.equal((await q('delete from horarios_trabalho where id = $1 returning id', [h.id])).length, 1)
+  })
+  for (const sql of [
+    `insert into servicos (nome, duracao_min) values ('  ', 30)`,
+    `insert into servicos (nome, duracao_min) values ('X', 0)`,
+    `insert into servicos (nome, duracao_min, preco) values ('X', 30, -1)`,
+    `insert into profissionais (nome) values ('')`,
+    `insert into horarios_trabalho (profissional_id, dia_semana, hora_inicio, hora_fim) values (${ana}, 7, '08:00', '12:00')`,
+    `insert into horarios_trabalho (profissional_id, dia_semana, hora_inicio, hora_fim) values (${ana}, 1, '12:00', '08:00')`,
+  ]) await assert.rejects(equipe((q) => q(sql)), { code: '23514' }, sql)
+})
+
+test('anônimo e login sem vínculo não gravam em nenhum cadastro', async () => {
+  const escritas = [
+    `insert into servicos (nome, duracao_min) values ('X', 30)`,
+    `insert into profissionais (nome) values ('X')`,
+    `insert into horarios_trabalho (profissional_id, dia_semana, hora_inicio, hora_fim) values (${ana}, 1, '08:00', '12:00')`,
+  ]
+  for (const sql of escritas) {
+    await assert.rejects(como('anon', (q) => q(sql)), { code: '42501' }, sql)
+    await assert.rejects(como('authenticated', (q) => q(sql), { user: userSemVinculo }), { code: '42501' }, sql)
+  }
+  for (const sql of [`update servicos set nome = 'X' returning id`, `update profissionais set nome = 'X' returning id`,
+    'delete from horarios_trabalho returning id']) {
+    assert.equal((await como('authenticated', (q) => q(sql), { user: userSemVinculo })).length, 0, sql)
+  }
+})
+
+test('vincular login: só a equipe, por e-mail, sem repetir login', async () => {
+  await db.query(`update auth.users set email = 'ana@teste.com' where id = $1`, [userAna])
+  await db.query(`update auth.users set email = 'novo@teste.com' where id = $1`, [userSemVinculo])
+  const vincular = (prof, email) => (q) => q('select vincular_login($1, $2)', [prof, email])
+  await assert.rejects(como('anon', vincular(bia, 'novo@teste.com')), { code: '42501' })
+  await assert.rejects(como('authenticated', vincular(bia, 'novo@teste.com'), { user: userSemVinculo }), /Apenas a equipe/)
+  await assert.rejects(equipe(vincular(bia, 'ninguem@teste.com')), /Nenhum login/)
+  await assert.rejects(equipe(vincular(bia, 'ana@teste.com')), /já está vinculado/)
+  await assert.rejects(equipe(vincular(-1, 'novo@teste.com')), /não encontrado/)
+  await equipe(async (q) => {
+    await vincular(bia, ' Novo@Teste.com ')(q)
+    await q(`select set_config('request.jwt.claim.sub', $1, true)`, [userSemVinculo])
+    assert.equal((await q('select eh_equipe() ok'))[0].ok, true, 'login vinculado passa a ter acesso')
+    await q(`select set_config('request.jwt.claim.sub', $1, true)`, [userAna])
+    await vincular(bia, '')(q)
+    assert.equal((await q('select user_id from profissionais where id = $1', [bia]))[0].user_id, null)
+  })
+})
+
+test('ninguém tira o próprio acesso, mas pode editar o próprio nome e desativar outro', async () => {
+  const proprio = /não pode desativar o próprio/
+  await assert.rejects(equipe((q) => q('update profissionais set ativo = false where id = $1', [ana])), proprio)
+  await assert.rejects(equipe((q) => q('select vincular_login($1, null)', [ana])), proprio)
+  await equipe(async (q) => {
+    await q(`update profissionais set nome = 'Ana Lima' where id = $1`, [ana])
+    await q('update profissionais set ativo = false where id = $1', [bia])
+    assert.deepEqual((await q('select nome from listar_profissionais()')).map((p) => p.nome), ['Ana Lima'])
+  })
 })

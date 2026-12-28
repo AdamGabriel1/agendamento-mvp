@@ -1,0 +1,62 @@
+/* Caderno de agenda: papel branco, pauta azul, margem vermelha e marca-texto no que foi escolhido. */
+:root {
+  --tinta: #14283c;
+  --caneta: #174a7c;
+  --pauta: #c3d5e6;
+  --margem: #d8434e;
+  --marca: #ffe45c;
+  --suave: #4c6175;
+  font-family: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: var(--tinta);
+  background: #fff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 750; letter-spacing: -0.015em; margin: 0 0 1.5rem; }
+h2 { font-size: 1.2rem; font-weight: 700; margin: 1.75rem 0 0.6rem; }
+p { margin: 0 0 1rem; }
+a { color: var(--caneta); }
+.numero { font-variant-numeric: tabular-nums; }
+.dica { color: var(--suave); font-size: 0.95rem; }
+.erro { border-left: 4px solid var(--margem); padding: 0.4rem 0.8rem; background: #fdeef0; }
+.pilha { display: grid; gap: 1rem; justify-items: start; }
+.pilha > label { width: 100%; }
+
+.folha { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+.folha.estreita { max-width: 26rem; padding-top: 4rem; }
+.folha.larga { max-width: 58rem; }
+
+/* controles */
+label { display: grid; gap: 0.25rem; font-weight: 600; font-size: 0.95rem; }
+input, select, button { font: inherit; font-size: 1rem; color: inherit; min-height: 2.75rem; border-radius: 3px; }
+input, select { font-weight: 400; width: 100%; padding: 0.4rem 0.65rem; border: 1px solid #6f8599; background: #fff; }
+button { padding: 0.4rem 0.95rem; border: 1px solid var(--caneta); background: #fff; color: var(--caneta); font-weight: 600; cursor: pointer; }
+button:hover { background: #edf4fa; }
+button.principal { background: var(--caneta); color: #fff; }
+button.principal:hover { background: #10375e; }
+button:disabled { opacity: 0.55; cursor: default; }
+:focus-visible { outline: 3px solid var(--caneta); outline-offset: 2px; }
+
+/* painel */
+.barra { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 0.6rem 1.25rem; border-bottom: 1px solid var(--pauta); }
+.barra nav { display: flex; gap: 0.25rem; flex: 1; }
+.barra a { padding: 0.5rem 0.7rem; text-decoration: none; font-weight: 600; }
+.barra a[aria-current] { background: linear-gradient(transparent 55%, var(--marca) 55% 88%, transparent 88%); }
+.linha-form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin-bottom: 1rem; }
+.linha-form > * { flex: 0 1 auto; }
+.linha-form > .cresce { flex: 1 1 14rem; }
+
+/* listas pautadas, com a margem vermelha do caderno */
+.pauta { list-style: none; margin: 1rem 0; padding: 0; border-top: 1px solid var(--pauta); }
+.pauta > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.7rem 0; border-bottom: 1px solid var(--pauta); }
+.pauta .cresce { flex: 1 1 12rem; }
+.pauta strong { display: block; }
+.pauta span { color: var(--suave); }
+.inativo strong { font-weight: 500; text-decoration: line-through; }
+details { width: 100%; }
+summary { cursor: pointer; padding: 0.25rem 0; }
+summary strong { display: inline; margin-right: 0.6rem; }
+.horarios { list-style: none; padding: 0; margin: 0 0 1rem; }
+.horarios li { display: grid; grid-template-columns: 6rem 9rem auto; align-items: center; justify-content: start; gap: 0.75rem; padding: 0.2rem 0; }
