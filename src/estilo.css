@@ -87,3 +87,23 @@ h1:focus { outline: none; }
 
 .folheto { border-left: 2px solid var(--margem); padding-left: 1.1rem; margin-top: 2rem; }
 .folheto h2 { margin-top: 0; }
+
+/* agenda do dia: hora à esquerda da margem, atendimento à direita, como no caderno */
+.agenda { list-style: none; margin: 1rem 0 1.5rem; padding: 0; border-top: 1px solid var(--pauta); }
+.agenda li { display: grid; grid-template-columns: 5rem 1fr 6.5rem 17.5rem; align-items: center; border-bottom: 1px solid var(--pauta); }
+.agenda .hora { align-self: stretch; padding: 0.8rem 0; font-size: 1.3rem; font-weight: 700; line-height: 1.2; border-right: 2px solid var(--margem); }
+.hora small { display: block; font-size: 0.85rem; font-weight: 400; color: var(--suave); }
+.corpo { padding: 0.8rem 1.1rem; min-width: 0; overflow-wrap: anywhere; }
+.corpo strong, .corpo span { display: block; }
+.corpo span { color: var(--suave); font-size: 0.95rem; }
+.acoes { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: flex-end; }
+.situacao { font-weight: 700; }
+.agendado .situacao { font-weight: 400; }
+.realizado .situacao { color: #1b6b3a; }
+.faltou .situacao { color: #b02631; }
+.cancelado .corpo strong { font-weight: 400; text-decoration: line-through; }
+@media (max-width: 48rem) {
+  .agenda li { grid-template-columns: 5rem 1fr auto; }
+  .acoes { grid-column: 2 / -1; padding: 0 0 0.8rem 1.1rem; justify-content: flex-start; }
+  .agenda .hora { grid-row: span 2; }
+}

@@ -1,10 +1,12 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ESTABELECIMENTO, supabase, useConsulta } from '../lib'
+import { Agenda } from './Agenda'
 import { Profissionais } from './Profissionais'
 import { Servicos } from './Servicos'
 
 const TELAS = [
+  { rota: '#/painel', nome: 'Agenda', Tela: Agenda },
   { rota: '#/painel/servicos', nome: 'Serviços', Tela: Servicos },
   { rota: '#/painel/profissionais', nome: 'Profissionais', Tela: Profissionais },
 ]

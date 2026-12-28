@@ -491,3 +491,56 @@ test('cancelamento: status que não permitem, código errado e efeito só no pr�
   })
 })
 const formatado = (c) => c.toLowerCase().replace(/(.{4})(?=.)/g, '$1-')
+
+// ------------------------------------------------------------- etapa 5: agenda
+
+// Cria um agendamento com o status dado e devolve o resultado da mudança feita pela equipe.
+async function transicao(de, para, { ocupar = false } = {}) {
+  const c = await db.connect()
+  try {
+    await c.query('begin')
+    const { rows: [p] } = await c.query(`insert into profissionais (nome) values ('Teste') returning id`)
+    const { rows: [a] } = await inserir(c, as('10:00'), as('10:30'), p.id, de)
+    if (ocupar) await inserir(c, as('10:15'), as('10:45'), p.id)
+    await c.query('set local role authenticated')
+    await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [userAna])
+    return (await c.query('update agendamentos set status = $2 where id = $1 returning status', [a.id, para])).rows[0].status
+  } catch (e) {
+    return e.code
+  } finally {
+    await c.query('rollback')
+    c.release()
+  }
+}
+
+test('status: todas as transições permitidas e recusadas', async () => {
+  const todos = ['agendado', 'realizado', 'faltou', 'cancelado']
+  for (const de of todos) for (const para of todos) {
+    const recusada = de === 'cancelado' && ['realizado', 'faltou'].includes(para)
+    assert.equal(await transicao(de, para), recusada ? 'P0001' : para, `${de} -> ${para}`)
+  }
+  assert.equal(await transicao('agendado', 'inventado'), '23514')
+})
+
+test('reativar cancelado: aceito com a vaga livre, recusado se outro cliente a ocupou', async () => {
+  assert.equal(await transicao('cancelado', 'agendado'), 'agendado')
+  assert.equal(await transicao('cancelado', 'agendado', { ocupar: true }), '23P01')
+})
+
+test('profissional cancela sem antecedência; anônimo não muda status', async () => {
+  const c = await db.connect()
+  try {
+    await c.query('begin')
+    const { rows: [a] } = await c.query(`insert into agendamentos
+      (servico_id, profissional_id, inicio, fim, cliente_nome, cliente_telefone)
+      values ($1, $2, now() + interval '5 min', now() + interval '35 min', 'Cliente', '92999990000')
+      returning id`, [servico, bia])
+    await c.query('set local role authenticated')
+    await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [userAna])
+    assert.equal((await c.query(`update agendamentos set status = 'cancelado' where id = $1`, [a.id])).rowCount, 1)
+  } finally {
+    await c.query('rollback')
+    c.release()
+  }
+  await assert.rejects(como('anon', (q) => q(`update agendamentos set status = 'realizado'`)), { code: '42501' })
+})
