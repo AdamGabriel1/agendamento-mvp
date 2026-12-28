@@ -428,3 +428,66 @@ test('agendar: telefone de 10 a 13 dígitos, e-mail opcional e duração congela
     assert.equal(v.fim - v.inicio, 30 * 60_000)
   })
 })
+
+// ------------------------------------------------------------- etapa 4: cancelamento
+
+// now() fica congelado dentro da transação, então a fronteira é testada ao microssegundo.
+async function cancelarFaltando(intervalo, { status = 'agendado', antecedencia = 120 } = {}) {
+  const c = await db.connect()
+  try {
+    await c.query('begin')
+    await c.query('update configuracoes set antecedencia_cancelamento_min = $1', [antecedencia])
+    const { rows: [p] } = await c.query(`insert into profissionais (nome) values ('Teste') returning id`)
+    const { rows: [a] } = await c.query(`insert into agendamentos
+      (servico_id, profissional_id, inicio, fim, cliente_nome, cliente_telefone, status)
+      values ($1, $2, now() + $3::interval, now() + $3::interval + interval '30 min', 'Cliente', '92999990000', $4)
+      returning id, codigo_confirmacao cod`, [servico, p.id, intervalo, status])
+    await c.query('set local role anon')
+    await c.query('select cancelar_agendamento($1)', [a.cod])
+    return (await c.query('select status from consultar_agendamento($1)', [a.cod])).rows[0].status
+  } catch (e) {
+    return e.message
+  } finally {
+    await c.query('rollback')
+    c.release()
+  }
+}
+
+test('cancelamento: fronteira da antecedência de 2 horas', async () => {
+  assert.equal(await cancelarFaltando('2 hours 1 minute'), 'cancelado')
+  assert.equal(await cancelarFaltando('2 hours'), 'cancelado', 'exatamente 2 horas ainda pode')
+  const recusa = 'O cancelamento exige 2 horas de antecedência. Fale com o estabelecimento.'
+  assert.equal(await cancelarFaltando('1 hour 59 minutes 59.999999 seconds'), recusa)
+  assert.equal(await cancelarFaltando('1 hour 59 minutes'), recusa)
+  assert.equal(await cancelarFaltando('1 minute'), recusa)
+})
+
+test('cancelamento: usa o valor de configuracoes', async () => {
+  assert.equal(await cancelarFaltando('60 minutes', { antecedencia: 60 }), 'cancelado')
+  assert.match(await cancelarFaltando('59 minutes', { antecedencia: 60 }), /exige 1 hora de/)
+  assert.match(await cancelarFaltando('89 minutes', { antecedencia: 90 }), /exige 90 minutos de/)
+  assert.equal(await cancelarFaltando('1 minute', { antecedencia: 0 }), 'cancelado')
+  assert.match(await cancelarFaltando('-1 minute', { antecedencia: 0 }), /não pode mais ser cancelado/)
+})
+
+test('cancelamento: status que não permitem, código errado e efeito só no próprio agendamento', async () => {
+  assert.match(await cancelarFaltando('1 day', { status: 'cancelado' }), /já foi cancelado/)
+  for (const status of ['realizado', 'faltou']) {
+    assert.match(await cancelarFaltando('1 day', { status }), /não pode mais ser cancelado/)
+  }
+  await como('anon', async (q) => {
+    for (const cod of ['000000000000', '', '%', null]) {
+      await q('savepoint x')
+      await assert.rejects(q('select cancelar_agendamento($1)', [cod]), /Código não encontrado/)
+      await q('rollback to x')
+    }
+    const novo = async (h) => (await q('select codigo from agendar($1,$2,$3,$4,$5)',
+      [servico, bia, as(h), 'Cliente', '92999990000']))[0].codigo
+    const [a, b] = [await novo('17:00'), await novo('17:30')]
+    await q('select cancelar_agendamento($1)', [formatado(a)])
+    const status = async (c) => (await q('select status from consultar_agendamento($1)', [c]))[0].status
+    assert.deepEqual([await status(a), await status(b)], ['cancelado', 'agendado'])
+    assert.ok(await novo('17:00'), 'a vaga cancelada volta a ficar livre')
+  })
+})
+const formatado = (c) => c.toLowerCase().replace(/(.{4})(?=.)/g, '$1-')

@@ -84,3 +84,6 @@ label:has(:checked) > .marca, .codigo .marca { background: linear-gradient(trans
 .rodape { margin-top: 2.5rem; }
 h1:focus { outline: none; }
 @media (max-width: 30rem) { .periodo { grid-template-columns: 1fr; gap: 0.4rem; } .periodo > span { padding: 0; } }
+
+.folheto { border-left: 2px solid var(--margem); padding-left: 1.1rem; margin-top: 2rem; }
+.folheto h2 { margin-top: 0; }

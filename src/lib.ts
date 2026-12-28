@@ -45,7 +45,7 @@ export function useAcao() {
     if (error) setErro(mensagem(error))
     return !error
   }
-  return { erro, ocupado, executar }
+  return { erro, ocupado, executar, limpar: () => setErro('') }
 }
 
 export const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })

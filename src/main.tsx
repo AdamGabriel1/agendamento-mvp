@@ -3,6 +3,7 @@ import './estilo.css'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Agendar } from './Agendar'
+import { Cancelar } from './Cancelar'
 import { Painel } from './painel/Painel'
 
 // Rotas no hash: funcionam em qualquer hospedagem estática, sem regra de redirecionamento.
@@ -14,6 +15,7 @@ function App() {
     return () => removeEventListener('hashchange', mudar)
   }, [])
   if (rota.startsWith('#/painel')) return <Painel rota={rota} />
+  if (rota === '#/cancelar') return <Cancelar />
   return <Agendar />
 }
 
