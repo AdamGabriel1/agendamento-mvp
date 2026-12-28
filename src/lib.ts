@@ -49,3 +49,12 @@ export function useAcao() {
 }
 
 export const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+const FUSO = 'America/Manaus'
+export const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' })
+export const diaPorExtenso = (iso: string) =>
+  new Date(iso).toLocaleDateString('pt-BR', { timeZone: FUSO, weekday: 'long', day: 'numeric', month: 'long' })
+// AAAA-MM-DD no calendário de Manaus, `mais` dias à frente (Manaus não tem horário de verão).
+export const dataManaus = (mais = 0) =>
+  new Date(Date.now() + mais * 86_400_000).toLocaleDateString('en-CA', { timeZone: FUSO })
+export const formatarCodigo = (c: string) => c.replace(/(.{4})(?=.)/g, '$1-')

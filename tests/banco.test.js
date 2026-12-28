@@ -337,3 +337,94 @@ test('ninguém tira o próprio acesso, mas pode editar o próprio nome e desativ
     assert.deepEqual((await q('select nome from listar_profissionais()')).map((p) => p.nome), ['Ana Lima'])
   })
 })
+
+// ------------------------------------------------------------- etapa 3: página pública
+
+// Cria serviço, profissional e expediente só para o teste e desfaz tudo no fim.
+async function cenario({ duracao = 30, periodos, dia = data }, fn) {
+  const c = await db.connect()
+  try {
+    await c.query('begin')
+    const q = (sql, p) => c.query(sql, p).then((r) => r.rows)
+    const [{ id: s }] = await q(`insert into servicos (nome, duracao_min) values ('Teste', $1) returning id`, [duracao])
+    const [{ id: p }] = await q(`insert into profissionais (nome) values ('Teste') returning id`)
+    for (const [i, f] of periodos) {
+      await q(`insert into horarios_trabalho (profissional_id, dia_semana, hora_inicio, hora_fim)
+        values ($1, extract(dow from $2::date), $3, $4)`, [p, dia, i, f])
+    }
+    await c.query('set local role anon')
+    return await fn(q, s, p)
+  } finally {
+    await c.query('rollback')
+    c.release()
+  }
+}
+const emUtc = (rows) => rows.map((r) => r.inicio.toISOString().slice(0, 16))
+
+test('horários livres: grade de 15 min e almoço que nenhum serviço atravessa', async () => {
+  const periodos = [['08:00', '12:00'], ['13:00', '15:00']]
+  await cenario({ duracao: 90, periodos }, async (q, s, p) => {
+    const h = (await q(`select to_char(inicio at time zone 'America/Manaus', 'HH24:MI') h
+      from horarios_livres($1,$2,$3)`, [s, p, data])).map((r) => r.h)
+    assert.deepEqual(h, ['08:00', '08:15', '08:30', '08:45', '09:00', '09:15', '09:30', '09:45', '10:00', '10:15',
+      '10:30', '13:00', '13:15', '13:30'])
+  })
+  await cenario({ duracao: 300, periodos }, async (q, s, p) => {
+    assert.equal((await q('select * from horarios_livres($1,$2,$3)', [s, p, data])).length, 0, 'maior que o período')
+  })
+})
+
+test('horários livres: 8h é 8h em Manaus, seja qual for o fuso da conexão', async () => {
+  await cenario({ periodos: [['08:00', '08:30'], ['23:30', '24:00']] }, async (q, s, p) => {
+    const [{ amanha }] = await q('select ($1::date + 1)::text amanha', [data])
+    for (const tz of ['UTC', 'America/Sao_Paulo', 'Asia/Tokyo']) {
+      await q(`select set_config('timezone', $1, true)`, [tz])
+      // 23h30 em Manaus já é 3h30 do dia seguinte em UTC e ainda pertence à data escolhida.
+      assert.deepEqual(emUtc(await q('select * from horarios_livres($1,$2,$3)', [s, p, data])),
+        [`${data}T12:00`, `${amanha}T03:30`], tz)
+      assert.equal((await q('select * from horarios_livres($1,$2,$3)', [s, p, amanha])).length, 0, tz)
+    }
+    const [r] = await q(`select inicio, fim from agendar($1,$2,$3,'Cliente','92999990000')`, [s, p, `${amanha}T03:30Z`])
+    assert.equal(r.fim - r.inicio, 30 * 60_000)
+  })
+})
+
+test('horários livres: vale até exatamente 60 dias à frente', async () => {
+  const { rows: [d] } = await db.query(`select (h + 60)::text d60, (h + 61)::text d61
+    from (select (now() at time zone 'America/Manaus')::date h) x`)
+  for (const [dia, n] of [[d.d60, 1], [d.d61, 0]]) {
+    await cenario({ periodos: [['08:00', '08:30']], dia }, async (q, s, p) => {
+      assert.equal((await q('select * from horarios_livres($1,$2,$3)', [s, p, dia])).length, n, dia)
+    })
+  }
+})
+
+test('agendar: telefone de 10 a 13 dígitos, e-mail opcional e duração congelada no agendamento', async () => {
+  await cenario({ periodos: [['08:00', '12:00']] }, async (q, s, p) => {
+    const tentar = async (tel, email = null) => {
+      await q('savepoint x')
+      try {
+        return (await q('select * from agendar($1,$2,$3,$4,$5,$6)', [s, p, as('09:00'), 'Cliente', tel, email]))[0]
+      } catch (e) {
+        return e
+      } finally {
+        await q('rollback to x')
+      }
+    }
+    for (const tel of ['929999000', '92999990000123', 'abc', '', null]) {
+      const e = await tentar(tel)
+      assert.match(e.message, /Confira os dados/, String(tel))
+      assert.equal(e.detail, undefined, 'não vaza a linha recusada')
+    }
+    for (const tel of ['9233330000', '(92) 99999-0000', '+55 92 99999-0000']) assert.ok((await tentar(tel)).codigo, tel)
+    assert.ok((await tentar('92999990000', '')).codigo, 'e-mail vazio')
+    const r = await tentar('92999990000')
+    assert.equal(r.codigo.length, 12)
+
+    const [ag] = await q('select * from agendar($1,$2,$3,$4,$5)', [s, p, as('09:00'), 'Cliente', '92999990000'])
+    await q('reset role')
+    await q('update servicos set duracao_min = 120 where id = $1', [s])
+    const [v] = await q('select * from consultar_agendamento($1)', [ag.codigo])
+    assert.equal(v.fim - v.inicio, 30 * 60_000)
+  })
+})

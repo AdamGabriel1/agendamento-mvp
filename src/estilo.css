@@ -60,3 +60,27 @@ summary { cursor: pointer; padding: 0.25rem 0; }
 summary strong { display: inline; margin-right: 0.6rem; }
 .horarios { list-style: none; padding: 0; margin: 0 0 1rem; }
 .horarios li { display: grid; grid-template-columns: 6rem 9rem auto; align-items: center; justify-content: start; gap: 0.75rem; padding: 0.2rem 0; }
+
+/* página pública: a margem vermelha corre pela folha inteira */
+fieldset { border: 0; margin: 0 0 2.25rem; padding: 0 0 0 1.1rem; border-left: 2px solid var(--margem); min-width: 0; }
+legend { float: left; width: 100%; padding: 0; margin: 0 0 0.6rem; font-size: 1.3rem; font-weight: 700; line-height: 1.2; }
+legend + * { clear: both; }
+.opcoes { border-top: 1px solid var(--pauta); }
+.opcoes label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.7rem; padding: 0.65rem 0; border-bottom: 1px solid var(--pauta); font-size: 1.05rem; font-weight: 400; cursor: pointer; }
+.detalhe { margin-left: auto; color: var(--suave); }
+input[type='radio'] { width: 1.15rem; height: 1.15rem; min-height: 0; margin: 0; accent-color: var(--caneta); flex: none; }
+label:has(:checked) > .marca, .codigo .marca { background: linear-gradient(transparent 12%, var(--marca) 12% 90%, transparent 90%); padding: 0 0.25em; font-weight: 700; }
+.data { max-width: 13rem; margin-bottom: 1rem; }
+.periodo { display: grid; grid-template-columns: 4.5rem 1fr; padding: 0.7rem 0; border-top: 1px solid var(--pauta); }
+.periodo > span { padding-top: 0.55rem; color: var(--suave); }
+.vagas { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: 0.4rem; }
+.vagas label { position: relative; display: grid; place-items: center; min-height: 2.75rem; border: 1px solid var(--pauta); border-radius: 3px; font-size: 1rem; cursor: pointer; }
+.vagas label:hover { border-color: var(--caneta); }
+.vagas label:has(:checked) { background: var(--marca); border-color: var(--tinta); font-weight: 750; }
+.vagas label:has(:focus-visible) { outline: 3px solid var(--caneta); outline-offset: 2px; }
+.vagas input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.grande { width: 100%; min-height: 3.4rem; font-size: 1.1rem; }
+.codigo { font-size: clamp(1.7rem, 8vw, 2.8rem); font-weight: 700; letter-spacing: 0.03em; line-height: 1.2; white-space: nowrap; }
+.rodape { margin-top: 2.5rem; }
+h1:focus { outline: none; }
+@media (max-width: 30rem) { .periodo { grid-template-columns: 1fr; gap: 0.4rem; } .periodo > span { padding: 0; } }

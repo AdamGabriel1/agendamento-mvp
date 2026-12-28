@@ -2,6 +2,7 @@ import '@fontsource-variable/atkinson-hyperlegible-next'
 import './estilo.css'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Agendar } from './Agendar'
 import { Painel } from './painel/Painel'
 
 // Rotas no hash: funcionam em qualquer hospedagem estática, sem regra de redirecionamento.
@@ -13,7 +14,7 @@ function App() {
     return () => removeEventListener('hashchange', mudar)
   }, [])
   if (rota.startsWith('#/painel')) return <Painel rota={rota} />
-  return <main className="folha"><h1>Agendamento em breve</h1></main>
+  return <Agendar />
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
